@@ -1,0 +1,3 @@
+/* The permission prompt iOS shows on the app's behalf, and the name under the icon. */
+"NSCameraUsageDescription" = "密库用摄像头扫描二维码——FID、密钥备份、待签名的交易。摄像头仅在扫描界面打开时运行。";
+"CFBundleDisplayName" = "密库";
