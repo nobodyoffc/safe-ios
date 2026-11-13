@@ -5,15 +5,16 @@ import FCUI
 /// password belongs to; **Create new password** makes another vault.
 ///
 /// A password is a vault, as on Android: there is no list of vaults to
-/// pick from, and the screen says nothing about how many exist — except
-/// on a device with none at all, where it goes straight to creating one.
+/// pick from. **The screen is the same whether the device holds a vault or
+/// not**, and a wrong password gets the same answer, after the same wait,
+/// either way: someone holding the phone learns nothing about whether a
+/// password has ever been set on it.
 struct PasswordView: View {
     @Environment(AppState.self) private var appState
 
     @State private var password = ""
     @State private var working = false
     @State private var creating = false
-    @State private var hasVaults = !VaultStore.list().isEmpty
 
     var body: some View {
         VStack(spacing: 22) {
@@ -27,54 +28,39 @@ struct PasswordView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
 
-            if hasVaults {
-                VStack(spacing: 12) {
-                    SecureField("Password", text: $password)
-                        .textContentType(.password)
-                        .fieldInputStyle()
-                        .frame(maxWidth: 360)
-                        .onSubmit { Task { await unlock() } }
-                        .disabled(working)
-                        .accessibilityIdentifier("unlock.password")
-
-                    if let error = appState.lastError {
-                        Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
-                    } else if let notice = appState.lockNotice {
-                        Text(notice).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                    }
-
-                    Button {
-                        Task { await unlock() }
-                    } label: {
-                        HStack(spacing: 8) {
-                            if working { ProgressView().controlSize(.small) }
-                            Text(working ? "Verifying password..." : "Unlock")
-                        }
-                        .frame(maxWidth: 328)
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
-                    .disabled(working || password.isEmpty)
-                    .accessibilityIdentifier("unlock.confirm")
-
-                    Button("Create new password") { creating = true }
-                        .disabled(working)
-                        .padding(.top, 4)
-                        .accessibilityIdentifier("unlock.create")
-                }
-            } else {
-                Button {
-                    creating = true
-                } label: {
-                    Text("Create Password").frame(maxWidth: 328)
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-                .accessibilityIdentifier("unlock.create")
+            VStack(spacing: 12) {
+                SecureField("Password", text: $password)
+                    .textContentType(.password)
+                    .fieldInputStyle()
+                    .frame(maxWidth: 360)
+                    .onSubmit { Task { await unlock() } }
+                    .disabled(working)
+                    .accessibilityIdentifier("unlock.password")
 
                 if let error = appState.lastError {
                     Text(error).font(.callout).foregroundStyle(.red).multilineTextAlignment(.center)
+                } else if let notice = appState.lockNotice {
+                    Text(notice).font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }
+
+                Button {
+                    Task { await unlock() }
+                } label: {
+                    HStack(spacing: 8) {
+                        if working { ProgressView().controlSize(.small) }
+                        Text(working ? "Verifying password..." : "Unlock")
+                    }
+                    .frame(maxWidth: 328)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .disabled(working || password.isEmpty)
+                .accessibilityIdentifier("unlock.confirm")
+
+                Button("Create new password") { creating = true }
+                    .disabled(working)
+                    .padding(.top, 4)
+                    .accessibilityIdentifier("unlock.create")
             }
             Spacer()
             Text("Only offline data is truly safe. Please keep your device offline. Turn off WIFI, mobile data, Bluetooth, etc.")
@@ -84,7 +70,7 @@ struct PasswordView: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .sheet(isPresented: $creating, onDismiss: { hasVaults = !VaultStore.list().isEmpty }) {
+        .sheet(isPresented: $creating) {
             CreatePasswordSheet()
         }
     }

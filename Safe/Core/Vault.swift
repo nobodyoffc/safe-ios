@@ -98,8 +98,16 @@ enum VaultStore {
     // MARK: - open, create, change, remove
 
     /// The vault `password` opens and its data key, or nil when it opens none.
+    ///
+    /// With no vault on the device it still runs the KDF once, so "wrong
+    /// password" takes as long as it does where one exists.
     static func unlock(password: Data) -> (entry: VaultEntry, dek: Data)? {
-        for entry in list() {
+        let entries = list()
+        if entries.isEmpty {
+            _ = try? Argon2.hashID(password: password, salt: randomBytes(12))
+            return nil
+        }
+        for entry in entries {
             if let dek = unwrap(entry.dekCipher, password: password) {
                 return (entry, dek)
             }

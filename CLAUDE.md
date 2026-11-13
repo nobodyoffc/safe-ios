@@ -52,6 +52,9 @@ app is built on the shared Swift code.
   settings popup plus Auto-lock and Language.
 - Anything that shows or exports a private key goes through
   `PasswordGateSheet` first.
+- The locked screen is the same with or without a vault on the device, and
+  a wrong password answers the same after the same wait: never show
+  anything there that depends on whether a vault exists.
 
 ## Different from Android, on purpose
 
