@@ -250,8 +250,13 @@ struct CreateTxView: View {
                 } else {
                     Menu {
                         ForEach(session.multisigs, id: \.id) { group in
-                            Button("\(group.displayLabel) · \(String(group.m ?? 0))/\(String(group.n ?? 0))") {
+                            // The menu shows a second Text as the
+                            // item's subtitle: the FID under the label.
+                            Button {
                                 sender = group.id ?? ""
+                            } label: {
+                                Text("\(group.displayLabel) · \(String(group.m ?? 0))/\(String(group.n ?? 0))")
+                                Text(verbatim: group.id ?? "")
                             }
                         }
                     } label: {

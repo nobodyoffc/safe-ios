@@ -41,8 +41,9 @@ app is built on the shared Swift code.
 
 ## Layout rules (Freer for iOS's)
 
-- A screen's actions go in `.bottomBar { … }`: more, secondary, primary,
-  then Back, which the bar adds. A `Label` there shows its icon only; an
+- A screen's actions go in `.bottomBar { … }`: secondary, primary, then
+  Back, which the bar adds at the right end. A More menu goes in
+  `.bottomBar(more: { … }) { … }`, which puts it first, left of the rest. A `Label` there shows its icon only; an
   unusual or irreversible action keeps its words (`Text` with
   `.frame(minHeight: 30)`). Tools and Convert forms name their buttons with
   `.toolBarActions([...])`.

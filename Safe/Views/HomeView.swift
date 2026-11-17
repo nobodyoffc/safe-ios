@@ -50,25 +50,30 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(spacing: 24) {
-                    header
-                    Text("Protect your passwords, keys, secrets and privacy with cryptography")
-                        .font(.title3)
-                        .multilineTextAlignment(.center)
-                        .foregroundStyle(.secondary)
-                    NoticeLine(notice: notice)
-                    LazyVGrid(columns: columns, spacing: 16) {
-                        ForEach(HomeTile.all) { tile in
-                            NavigationLink(value: tile.route) { TileLabel(tile: tile) }
-                                .buttonStyle(.plain)
-                                .accessibilityIdentifier("tile.\(tile.id)")
+            // The grid sits at the bottom, under the thumb; the header
+            // and slogan stay at the top, and a short screen scrolls.
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(spacing: 24) {
+                        header
+                        Text("Protect your passwords, keys, secrets and privacy with cryptography")
+                            .font(.title3)
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                        NoticeLine(notice: notice)
+                        LazyVGrid(columns: columns, spacing: 16) {
+                            ForEach(HomeTile.all) { tile in
+                                NavigationLink(value: tile.route) { TileLabel(tile: tile) }
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("tile.\(tile.id)")
+                            }
                         }
                     }
+                    .padding()
+                    .frame(maxWidth: 700)
+                    .frame(maxWidth: .infinity, minHeight: geometry.size.height)
                 }
-                .padding()
-                .frame(maxWidth: 700)
-                .frame(maxWidth: .infinity)
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
@@ -117,17 +122,17 @@ struct HomeView: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("home.about")
             Spacer()
-            Button { appState.lock() } label: {
-                Image(systemName: "lock")
-            }
-            .accessibilityIdentifier("home.lock")
-            .accessibilityLabel("Lock")
             NavigationLink(value: Route.scan) {
                 Image(systemName: "qrcode.viewfinder")
             }
             .accessibilityIdentifier("home.scan")
             .accessibilityLabel("Scan QR code")
             settingsMenu
+            Button { appState.lock() } label: {
+                Image(systemName: "lock")
+            }
+            .accessibilityIdentifier("home.lock")
+            .accessibilityLabel("Lock")
         }
         .font(.title2)
     }

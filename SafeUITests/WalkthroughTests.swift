@@ -175,6 +175,14 @@ final class WalkthroughTests: XCTestCase {
         app.buttons["tile.secrets"].tap()
         app.buttons["secrets.add"].tap()
         type("Mail", into: "field.Title")
+        // TOTP rolls 16 bytes in Base32 by default.
+        app.buttons["TOTP"].tap()
+        app.buttons["secret.random"].tap()
+        let seed = app.descendants(matching: .any).matching(identifier: "input.Content").firstMatch.value as? String ?? ""
+        XCTAssertEqual(seed.count, 26, "16 random bytes in Base32")
+        snap("secret-random")
+        app.buttons["Password"].tap()
+        app.buttons["Clear"].firstMatch.tap()
         type("hunter2", into: "input.Content")
         snap("secret-editor")
         app.buttons["secret.save"].tap()

@@ -76,6 +76,8 @@
 "Build" = "组装";
 "Start" = "开始";
 "Random" = "随机";
+"%@ bytes" = "%@ 字节";
+"Encoding" = "编码";
 "Hex" = "Hex";
 "FID" = "FID";
 "Choose a FID" = "选择 FID";

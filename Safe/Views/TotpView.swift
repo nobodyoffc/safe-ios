@@ -15,6 +15,8 @@ struct TotpView: View {
     @State private var exporting = false
     @State private var confirmDelete = false
     @State private var copied: String?
+    /// Cards whose code is shown. Every code starts hidden, as on Android.
+    @State private var revealed: Set<String> = []
     @State private var notice: Notice?
 
     private var totps: [SafeSecret] { session.secrets.filter(\.isTotp) }
@@ -95,41 +97,60 @@ struct TotpView: View {
 
     private func card(_ secret: SafeSecret, now: Int64) -> some View {
         let code = seeds[secret.id].map { Totp.generate(secret: $0, unixTime: now) }
-        return Button {
-            if selecting {
-                if selection.contains(secret.id) { selection.remove(secret.id) } else { selection.insert(secret.id) }
-            } else if let code {
-                copyToClipboard(code)
-                copied = secret.id
-                Task {
-                    try? await Task.sleep(for: .seconds(1.2))
-                    if copied == secret.id { copied = nil }
-                }
-            }
-        } label: {
-            HStack(spacing: 12) {
+        let shown = revealed.contains(secret.id)
+        return HStack(spacing: 12) {
+            // Tapping the code copies it, shown or not, as on Android.
+            Button {
                 if selecting {
-                    Image(systemName: selection.contains(secret.id) ? "checkmark.square.fill" : "square")
-                        .foregroundStyle(selection.contains(secret.id) ? Color.accentColor : Color.secondary)
-                        .imageScale(.large)
+                    if selection.contains(secret.id) { selection.remove(secret.id) } else { selection.insert(secret.id) }
+                } else if let code {
+                    copyToClipboard(code)
+                    copied = secret.id
+                    Task {
+                        try? await Task.sleep(for: .seconds(1.2))
+                        if copied == secret.id { copied = nil }
+                    }
                 }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(secret.title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    Text(code.map(Self.spaced) ?? "— — —")
-                        .font(.system(size: 34, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(Color.accentColor)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
+            } label: {
+                HStack(spacing: 12) {
+                    if selecting {
+                        Image(systemName: selection.contains(secret.id) ? "checkmark.square.fill" : "square")
+                            .foregroundStyle(selection.contains(secret.id) ? Color.accentColor : Color.secondary)
+                            .imageScale(.large)
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(secret.title).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        Text(code == nil ? "— — —" : shown ? Self.spaced(code!) : "••• •••")
+                            .font(.system(size: 34, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(Color.accentColor)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.5)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: copied == secret.id ? "checkmark.circle.fill" : "doc.on.doc")
+                        .foregroundStyle(copied == secret.id ? Color.green : Color.secondary)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: copied == secret.id ? "checkmark.circle.fill" : "doc.on.doc")
-                    .foregroundStyle(copied == secret.id ? Color.green : Color.secondary)
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
             }
-            .padding(.vertical, 4)
-            .contentShape(Rectangle())
+            .buttonStyle(.borderless)
+            .tint(.primary)
+            .accessibilityIdentifier("totp.\(secret.title)")
+            if !selecting {
+                Button {
+                    if shown { revealed.remove(secret.id) } else { revealed.insert(secret.id) }
+                } label: {
+                    Image(systemName: shown ? "eye" : "eye.slash")
+                        .imageScale(.large)
+                        .frame(width: 36, height: 36)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Color.secondary)
+                .accessibilityLabel(shown ? "Hide" : "Show")
+                .accessibilityIdentifier("totp.eye.\(secret.title)")
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("totp.\(secret.title)")
     }
 
     private static func spaced(_ code: String) -> String {

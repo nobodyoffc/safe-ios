@@ -39,7 +39,7 @@ struct MultisigView: View {
             }
         }
         .navigationTitle("Multisig")
-        .bottomBar {
+        .bottomBar(more: {
             Menu {
                 Button("Create multisig TX") { path.append(.createMultisigTx) }
                 Button("Sign multisig TX") { path.append(.signTx("")) }
@@ -52,6 +52,7 @@ struct MultisigView: View {
                 Label("More", systemImage: "ellipsis")
             }
             .accessibilityIdentifier("multisig.more")
+        }) {
             Button { sheet = .create } label: { Label("Create multisig FID", systemImage: "plus") }
                 .accessibilityIdentifier("multisig.add")
         }
