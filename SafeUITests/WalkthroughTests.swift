@@ -107,6 +107,25 @@ final class WalkthroughTests: XCTestCase {
         sleep(1)
         snap("scan")
         back()
+
+        // The same page opened from an input's scan button: Done in place of Copy.
+        app.buttons["tile.tx"].tap()
+        app.buttons["tx.create"].tap()
+        let inputScan = app.buttons["Scan QR code"].firstMatch
+        XCTAssertTrue(inputScan.waitForExistence(timeout: 5), "an input's scan button")
+        inputScan.tap()
+        XCTAssertTrue(app.buttons["qr.done"].waitForExistence(timeout: 5), "Done on the scan page")
+        let content = app.textViews["qr.content"]
+        content.tap()
+        content.typeText("hello")
+        sleep(3)
+        snap("scan-from-input")
+        app.buttons["qr.done"].tap()
+        sleep(1)
+        snap("scan-returned")
+        back()
+        back()
+
         app.buttons["home.settings"].tap()
         sleep(1)
         snap("settings-menu")

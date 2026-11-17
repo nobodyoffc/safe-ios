@@ -22,7 +22,7 @@ enum Route: Hashable {
         case .totp: TotpView(session: session)
         case .secrets: SecretsView(session: session)
         case .myKeys: MyKeysView(session: session)
-        case .scan: ScanView()
+        case .scan: QrPage()
         case .guidelines: GuidelinesView()
         case .createTx: CreateTxView(session: session, multisig: false, path: path)
         case .createMultisigTx: CreateTxView(session: session, multisig: true, path: path)
@@ -30,27 +30,6 @@ enum Route: Hashable {
         case .pendingTxs: PendingTxsView(session: session)
         case .signTx(let json): SignTxView(session: session, initial: json)
         }
-    }
-}
-
-/// The QR workbench: scan with the camera or from a picture, edit, and
-/// make codes. Android's `QrCodeActivity`.
-struct ScanView: View {
-    @State private var content = ""
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                QrWorkbenchView(content: $content)
-                Text("Long content is split into \(String(QrCoder.defaultCapacity))-byte QR codes; scanning appends each code, so a text split across several codes comes back whole.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            .padding(16)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .navigationTitle("QR Code")
-        .bottomBar()
     }
 }
 

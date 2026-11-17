@@ -15,7 +15,7 @@ struct HomeTile: Identifiable, Hashable {
         HomeTile(id: "tools", title: "Tools", symbol: "wrench.and.screwdriver", route: .tools),
         HomeTile(id: "convert", title: "Convert", symbol: "arrow.left.arrow.right", route: .convert),
         HomeTile(id: "multisig", title: "Multisig", symbol: "person.3", route: .multisig),
-        HomeTile(id: "tx", title: "TX", symbol: "signature", route: .tx),
+        HomeTile(id: "tx", title: "TX", symbol: "handshake", route: .tx),
         HomeTile(id: "cash", title: "Cash", symbol: "banknote", route: .cash),
         HomeTile(id: "totp", title: "TOTP", symbol: "timer", route: .totp),
         HomeTile(id: "secrets", title: "Secrets", symbol: "lock.doc", route: .secrets),
@@ -218,9 +218,22 @@ struct HomeView: View {
 private struct TileLabel: View {
     let tile: HomeTile
 
+    /// An SF Symbol, or an image of the asset catalog where SF Symbols
+    /// has none (the handshake).
+    @ViewBuilder private var tileImage: some View {
+        if UIImage(systemName: tile.symbol) != nil {
+            Image(systemName: tile.symbol)
+        } else {
+            Image(tile.symbol)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 40, height: 40)
+        }
+    }
+
     var body: some View {
         VStack(spacing: 8) {
-            Image(systemName: tile.symbol)
+            tileImage
                 .font(.system(size: 30))
                 .foregroundStyle(Color.accentColor)
                 .frame(height: 40)
