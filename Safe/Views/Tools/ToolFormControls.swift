@@ -99,6 +99,8 @@ struct ToolResultTable: View {
 struct ToolValueActions: View {
     let label: String
     let value: String
+    /// Shows the value's codes some other way (Safe's export sheets).
+    var onQr: (() -> Void)? = nil
 
     @State private var showQr = false
     @State private var copied = false
@@ -125,7 +127,7 @@ struct ToolValueActions: View {
             .animation(.easeInOut(duration: 0.15), value: copied)
 
             Button {
-                showQr = true
+                if let onQr { onQr() } else { showQr = true }
             } label: {
                 Image(systemName: "qrcode")
                     .frame(width: 32, height: 28)
@@ -134,6 +136,7 @@ struct ToolValueActions: View {
             .buttonStyle(.borderless)
             .foregroundStyle(.secondary)
             .help("Show “\(label)” as a QR code")
+            .accessibilityIdentifier("qr.show")
         }
         .disabled(value.isEmpty)
         .opacity(value.isEmpty ? 0 : 1)

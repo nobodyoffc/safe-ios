@@ -32,10 +32,11 @@ struct ImportKeysSheet: View {
             InputBox(
                 label: String(localized: "Key, cipher or backup"),
                 prompt: String(localized: "Private key, public key, FID, cipher or backup"),
-                text: $text, maxLines: 8
+                text: $text, maxLines: 8, appendScans: true
             ) {
                 IconButton("folder", "From a file") { Task { await pickFile() } }
             }
+            BackupScanProgress(text: text)
             Text(describe(kind))
                 .font(.callout)
                 .foregroundStyle(isProblem(kind) ? Color.red : Color.secondary)
@@ -158,6 +159,9 @@ struct ImportKeysSheet: View {
                     return
                 }
                 try save(opened, fallbackLabel: "")
+                if let short = JsonObjects.shortfall(input, imported: opened.keys.count + opened.watched.count + opened.failed) {
+                    notice = Notice(text: [notice?.text, short].compactMap { $0 }.joined(separator: ". "), isError: true)
+                }
             default:
                 break
             }
@@ -465,7 +469,8 @@ struct ExportKeysSheet: View {
                     }
                 }
                 if let result {
-                    ExportResultView(result: result, fileName: "safe-keys-\(BackupTime.stamp()).json")
+                    ExportResultView(result: result, fileName: "safe-keys-\(BackupTime.stamp()).json",
+                                     qrTitle: String(localized: "Exported keys"), qrFileBase: "keys")
                 }
             }
             .padding(16)
@@ -532,6 +537,10 @@ struct ExportModeChooser: View {
 struct ExportResultView: View {
     let result: ExportResult
     let fileName: String
+    var qrTitle = String(localized: "QR code")
+    var qrFileBase = "qr"
+
+    @State private var showQr = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -544,7 +553,11 @@ struct ExportResultView: View {
                     OutputBox(label: String(localized: "Random Password"), text: password)
                 }
             }
-            OutputBox(label: String(localized: "Backup (\(String(result.count)) items)"), text: result.text, fileName: fileName)
+            OutputBox(label: String(localized: "Backup (\(String(result.count)) items)"), text: result.text, fileName: fileName,
+                      onQr: result.items.isEmpty ? nil : { showQr = true })
+        }
+        .sheet(isPresented: $showQr) {
+            BackupQrSheet(title: qrTitle, items: result.items, unencrypted: result.unencrypted, fileBase: qrFileBase)
         }
     }
 }

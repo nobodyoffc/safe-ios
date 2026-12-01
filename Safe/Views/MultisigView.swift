@@ -67,7 +67,8 @@ struct MultisigView: View {
                 ExportTextSheet(title: "Export multisigs",
                                 note: "A multisig's script and members are public once it is used on chain, so this export is not encrypted.",
                                 label: String(localized: "\(String(session.multisigs.count)) multisigs"),
-                                text: Backup.exportMultisigs(session.multisigs), fileName: "multisigs.json")
+                                text: Backup.exportMultisigs(session.multisigs), fileName: "multisigs.json",
+                                items: Backup.multisigItems(session.multisigs))
             }
         }
     }
@@ -152,7 +153,8 @@ struct MultisigDetailSheet: View {
             ExportTextSheet(title: "Export multisigs",
                             note: "Give this to the other members: importing it gives them the same multisig.",
                             label: group?.displayLabel ?? "",
-                            text: group.map { Backup.exportMultisigs([$0]) } ?? "", fileName: "multisig.json")
+                            text: group.map { Backup.exportMultisigs([$0]) } ?? "", fileName: "multisig.json",
+                            items: group.map { Backup.multisigItems([$0]) } ?? [])
         }
     }
 }
@@ -168,15 +170,23 @@ struct ExportTextSheet: View {
     let label: String
     let text: String
     let fileName: String
+    /// The groups one by one, for item-by-item QR codes.
+    var items: [ExportItem] = []
+
+    @State private var showQr = false
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(title).font(.title3.bold())
                 Text(note).font(.callout).foregroundStyle(.secondary)
-                OutputBox(label: label, text: text, fileName: fileName, maxHeight: 360)
+                OutputBox(label: label, text: text, fileName: fileName, maxHeight: 360,
+                          onQr: items.isEmpty ? nil : { showQr = true })
             }
             .padding(16)
+        }
+        .sheet(isPresented: $showQr) {
+            BackupQrSheet(title: String(localized: "Exported multisigs"), items: items, fileBase: "multisigs")
         }
         .sheetFrame(width: 520, height: 600)
         .bottomBar()
@@ -307,7 +317,9 @@ struct ImportMultisigSheet: View {
             Text("Paste what another member exported, or a multisig's redeem script in hex.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
-            InputBox(label: String(localized: "Multisig JSON or redeem script"), text: $text, maxLines: 10)
+            InputBox(label: String(localized: "Multisig JSON or redeem script"), text: $text, maxLines: 10,
+                     appendScans: true)
+            BackupScanProgress(text: text)
             NoticeLine(notice: notice)
         }
         .padding(16)
@@ -317,7 +329,12 @@ struct ImportMultisigSheet: View {
                 do {
                     let groups = try Backup.importMultisigs(text)
                     for group in groups { try session.saveMultisig(group) }
-                    dismiss()
+                    if let short = JsonObjects.shortfall(text, imported: groups.count) {
+                        text = ""
+                        notice = Notice(text: short, isError: true)
+                    } else {
+                        dismiss()
+                    }
                 } catch {
                     notice = .error(error)
                 }

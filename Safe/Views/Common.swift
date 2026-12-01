@@ -65,6 +65,9 @@ struct InputBox<Extra: View>: View {
     @Binding var text: String
     var maxLines = 6
     var monospaced = true
+    /// A backup's import box: a scan adds its codes to a backup already
+    /// begun instead of replacing it, so its codes can come in several goes.
+    var appendScans = false
     @ViewBuilder var extra: () -> Extra
 
     @State private var scanning = false
@@ -95,7 +98,12 @@ struct InputBox<Extra: View>: View {
         }
         .sheet(isPresented: $scanning) {
             QrScanSheet(
-                onUse: { text = $0.trimmingCharacters(in: .whitespacesAndNewlines); scanning = false },
+                onUse: { scanned in
+                    text = appendScans
+                        ? JsonObjects.appendScanned(text, scanned)
+                        : scanned.trimmingCharacters(in: .whitespacesAndNewlines)
+                    scanning = false
+                },
                 onCancel: { scanning = false }
             )
         }
@@ -103,8 +111,10 @@ struct InputBox<Extra: View>: View {
 }
 
 extension InputBox where Extra == EmptyView {
-    init(label: String, prompt: String = "", text: Binding<String>, maxLines: Int = 6, monospaced: Bool = true) {
-        self.init(label: label, prompt: prompt, text: text, maxLines: maxLines, monospaced: monospaced) { EmptyView() }
+    init(label: String, prompt: String = "", text: Binding<String>, maxLines: Int = 6, monospaced: Bool = true,
+         appendScans: Bool = false) {
+        self.init(label: label, prompt: prompt, text: text, maxLines: maxLines, monospaced: monospaced,
+                  appendScans: appendScans) { EmptyView() }
     }
 }
 
@@ -154,6 +164,8 @@ struct OutputBox: View {
     /// Offers Save when set: the name the file is given.
     var fileName: String?
     var maxHeight: CGFloat = 220
+    /// Replaces the QR button's plain split, for an export's item-by-item codes.
+    var onQr: (() -> Void)? = nil
 
     var body: some View {
         if !text.isEmpty {
@@ -170,7 +182,7 @@ struct OutputBox: View {
                         }
                         .foregroundStyle(.secondary)
                     }
-                    ToolValueActions(label: label, value: text)
+                    ToolValueActions(label: label, value: text, onQr: onQr)
                 }
                 ScrollView {
                     Text(text)

@@ -381,7 +381,8 @@ struct ExportSecretsSheet: View {
                     }
                 }
                 if let result {
-                    ExportResultView(result: result, fileName: "safe-secrets-\(BackupTime.stamp()).json")
+                    ExportResultView(result: result, fileName: "safe-secrets-\(BackupTime.stamp()).json",
+                                     qrTitle: String(localized: "Exported secrets"), qrFileBase: "secrets")
                 }
             }
             .padding(16)
@@ -436,9 +437,11 @@ struct ImportSecretsSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Import secrets").font(.title3.bold())
             InputBox(label: String(localized: "Backup of secrets"),
-                     prompt: String(localized: "Paste, scan or open a backup"), text: $text, maxLines: 8) {
+                     prompt: String(localized: "Paste, scan or open a backup"), text: $text, maxLines: 8,
+                     appendScans: true) {
                 IconButton("folder", "From a file") { Task { await pickFile() } }
             }
+            BackupScanProgress(text: text)
             if !text.isEmpty {
                 Text(scan.isEmpty
                      ? String(localized: "No secrets were found in that text.")
@@ -495,9 +498,11 @@ struct ImportSecretsSheet: View {
                 try session.saveSecret(title: item.title, type: item.type, memo: item.memo,
                                        content: item.content, id: item.id)
             }
+            let short = JsonObjects.shortfall(text, imported: found.plain.count + found.sealed.count)
             text = ""
             password = ""
-            notice = .info(String(localized: "Saved \(String(opened.count)) secrets"))
+            notice = short.map { Notice(text: String(localized: "Saved \(String(opened.count)) secrets") + ". " + $0, isError: true) }
+                ?? .info(String(localized: "Saved \(String(opened.count)) secrets"))
         } catch {
             notice = .error(error)
         }

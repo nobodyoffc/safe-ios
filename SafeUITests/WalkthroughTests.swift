@@ -168,6 +168,19 @@ final class WalkthroughTests: XCTestCase {
         passGate()
         XCTAssertTrue(app.descendants(matching: .any)["output.Random Password"].waitForExistence(timeout: 30), "the random password")
         snap("export-keys")
+        // Item by item: each key on a code of its own, named under it.
+        let showQr = app.buttons.matching(identifier: "qr.show")
+        showQr.element(boundBy: showQr.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["qr.item"].waitForExistence(timeout: 8), "the item line under the code")
+        snap("export-keys-qr")
+        let next = app.buttons["qr.next"]
+        while next.isEnabled { next.tap() }
+        XCTAssertTrue(app.staticTexts["qr.item"].label.hasSuffix("FEk41Kqjar45fLDriztUDTUkdki7mmcjWK"), "the key's code, by its FID")
+        snap("export-keys-qr-key")
+        // The QR sheet's own Back: the last one, over the export sheet's.
+        let backs = app.buttons.matching(identifier: "chevron.backward")
+        backs.element(boundBy: backs.count - 1).tap()
+        XCTAssertTrue(app.descendants(matching: .any)["output.Random Password"].waitForExistence(timeout: 5), "back on the export")
         back()
         back()
 

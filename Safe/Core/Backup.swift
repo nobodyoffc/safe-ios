@@ -31,11 +31,59 @@ enum ExportMode: String, CaseIterable, Identifiable {
     }
 }
 
-struct ExportResult {
+struct ExportResult: Sendable {
     var text: String
     /// Set for ``ExportMode/randomPassword``: the only place it exists.
     var randomPassword: String?
     var count: Int
+    /// `text`'s objects, one by one, for QR codes that start each item on
+    /// a code of its own.
+    var items: [ExportItem] = []
+    /// ``ExportMode/none``: a lost middle code goes unnoticed, so the QR
+    /// sheet says so.
+    var unencrypted = false
+}
+
+/// One object of an export, as it goes on its own QR code(s). `label` and
+/// `fileTag` are only shown and put in saved file names, never in a code:
+/// the codes carry exactly what Android and Mac read.
+struct ExportItem: Sendable {
+    var json: String
+    var label: String
+    /// An FID, for saved PNG names. Never a secret's title.
+    var fileTag: String?
+    /// Set on the header, which is rewritten with `qrCodes` filled in once
+    /// the codes are counted, as Android and Mac do.
+    var header: BackupHeader?
+
+    static func header(_ header: BackupHeader) -> ExportItem {
+        ExportItem(json: header.json(), label: String(localized: "Backup header"), header: header)
+    }
+
+    static func hint(_ json: String) -> ExportItem {
+        ExportItem(json: json, label: String(localized: "Password hint"))
+    }
+
+    /// "label · FID", or just the FID.
+    static func fidLabel(_ label: String?, _ fid: String) -> String {
+        [label, fid].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: " · ")
+    }
+}
+
+/// Android's `BackupHeader`, its fields in Gson's order.
+struct BackupHeader: Sendable {
+    var time: String
+    var items: Int
+    var alg: String?
+    var tClass: String
+
+    func json(qrCodes: Int? = nil) -> String {
+        var fields: [(String, Any)] = [("time", time), ("items", items)]
+        if let qrCodes { fields.append(("qrCodes", qrCodes)) }
+        if let alg { fields.append(("alg", alg)) }
+        fields.append(("tClass", tClass))
+        return Backup.json(ordered: fields)
+    }
 }
 
 enum Backup {
@@ -80,7 +128,7 @@ enum Backup {
     static func exportKeys(_ keys: [PlainKey], mode: ExportMode, appPassword: Data) throws -> ExportResult {
         guard !keys.isEmpty else { throw Failure.nothingToExport }
         let time = BackupTime.text()
-        var objects: [String] = []
+        var items: [ExportItem] = []
         var randomPassword: String?
         let password: Data
         switch mode {
@@ -94,13 +142,11 @@ enum Backup {
             password = Data()
         }
         if mode != .none {
-            objects.append(json(ordered: [
+            items.append(.hint(json(ordered: [
                 ("time", time),
                 ("hint", mode == .randomPassword ? randomPasswordHint : appPasswordHint),
-            ]))
-            objects.append(json(ordered: [
-                ("time", time), ("items", keys.count), ("alg", algorithm), ("tClass", "KeyInfo"),
-            ]))
+            ])))
+            items.append(.header(BackupHeader(time: time, items: keys.count, alg: algorithm, tClass: "KeyInfo")))
         }
         for key in keys {
             var fields: [(String, Any)] = [("id", key.fid)]
@@ -112,9 +158,10 @@ enum Backup {
             }
             if !key.label.isEmpty { fields.append(("label", key.label)) }
             fields.append(("saveTime", BackupTime.text(key.savedAt)))
-            objects.append(json(ordered: fields))
+            items.append(ExportItem(json: json(ordered: fields), label: ExportItem.fidLabel(key.label, key.fid), fileTag: key.fid))
         }
-        return ExportResult(text: objects.joined(separator: "\n\n"), randomPassword: randomPassword, count: keys.count)
+        return ExportResult(text: items.map(\.json).joined(separator: "\n\n"), randomPassword: randomPassword,
+                            count: keys.count, items: items, unencrypted: mode == .none)
     }
 
     // MARK: - secrets
@@ -132,7 +179,7 @@ enum Backup {
     static func exportSecrets(_ secrets: [PlainSecret], mode: ExportMode, appPassword: Data) throws -> ExportResult {
         guard !secrets.isEmpty else { throw Failure.nothingToExport }
         let time = BackupTime.text()
-        var objects: [String] = []
+        var items: [ExportItem] = []
         var randomPassword: String?
         let password: Data
         switch mode {
@@ -146,14 +193,12 @@ enum Backup {
             password = Data()
         }
         if mode != .none {
-            objects.append(json(ordered: [
+            items.append(.hint(json(ordered: [
                 ("time", time),
                 ("hint", mode == .randomPassword ? randomPasswordHint : appPasswordHint),
-            ]))
+            ])))
         }
-        objects.append(json(ordered: [
-            ("time", time), ("items", secrets.count), ("alg", algorithm), ("tClass", "Secret"),
-        ]))
+        items.append(.header(BackupHeader(time: time, items: secrets.count, alg: algorithm, tClass: "Secret")))
         for secret in secrets {
             var fields: [(String, Any)] = []
             if let id = secret.id { fields.append(("id", id)) }
@@ -162,14 +207,16 @@ enum Backup {
             if !secret.memo.isEmpty { fields.append(("memo", secret.memo)) }
             fields.append(("content", secret.content))
             let body = json(ordered: fields)
+            let label = secret.title.isEmpty ? String(localized: "(no title)") : secret.title
             if mode == .none {
-                objects.append(body)
+                items.append(ExportItem(json: body, label: label))
             } else {
                 let envelope = try TextCipher.encryptWithPassword(Data(body.utf8), password: password)
-                objects.append(withoutKeyName(envelope))
+                items.append(ExportItem(json: withoutKeyName(envelope), label: label))
             }
         }
-        return ExportResult(text: objects.joined(separator: "\n\n"), randomPassword: randomPassword, count: secrets.count)
+        return ExportResult(text: items.map(\.json).joined(separator: "\n\n"), randomPassword: randomPassword,
+                            count: secrets.count, items: items, unencrypted: mode == .none)
     }
 
     struct SecretScan {
@@ -242,7 +289,12 @@ enum Backup {
     // MARK: - multisig groups
 
     static func exportMultisigs(_ groups: [Multisig]) -> String {
-        groups.compactMap { group -> String? in
+        multisigItems(groups).map(\.json).joined(separator: "\n\n")
+    }
+
+    /// One item per group, for QR codes.
+    static func multisigItems(_ groups: [Multisig]) -> [ExportItem] {
+        groups.compactMap { group -> ExportItem? in
             guard let id = group.id, let script = group.redeemScript else { return nil }
             var fields: [(String, Any)] = [("id", id)]
             if let m = group.m { fields.append(("m", m)) }
@@ -252,9 +304,8 @@ enum Backup {
             fields.append(("redeemScript", script))
             if let label = group.label, !label.isEmpty { fields.append(("label", label)) }
             if let saveTime = group.saveTime { fields.append(("saveTime", saveTime)) }
-            return json(ordered: fields)
+            return ExportItem(json: json(ordered: fields), label: ExportItem.fidLabel(group.label, id), fileTag: id)
         }
-        .joined(separator: "\n\n")
     }
 
     /// Groups from pasted text: exported objects, or a bare redeem script.
@@ -326,42 +377,51 @@ enum Backup {
 /// Concatenated JSON objects, the shape every backup has.
 enum JsonObjects {
 
-    /// Each top-level `{…}` in `text`. A brace-depth scan that honours
-    /// strings and escapes; an object left open at the end is dropped, so
-    /// half a paste reads as nothing rather than as a cut-off record.
-    /// Objects inside a top-level array are found too.
+    /// Each well-formed `{…}` in `text`, in order. A damaged object — a
+    /// lost QR code — is skipped instead of swallowing the ones after it;
+    /// see `JsonObjectSplitter`. Objects inside a top-level array are found
+    /// too.
     static func split(_ text: String) -> [String] {
-        var objects: [String] = []
-        var depth = 0
-        var inString = false
-        var escaped = false
-        var start: String.Index?
-        for index in text.indices {
-            let character = text[index]
-            if inString {
-                if escaped { escaped = false }
-                else if character == "\\" { escaped = true }
-                else if character == "\"" { inString = false }
-                continue
-            }
-            switch character {
-            case "\"":
-                inString = true
-            case "{":
-                if depth == 0 { start = index }
-                depth += 1
-            case "}":
-                guard depth > 0 else { return objects }
-                depth -= 1
-                if depth == 0, let from = start {
-                    objects.append(String(text[from ... index]))
-                    start = nil
-                }
-            default:
-                break
+        JsonObjectSplitter.split(text)
+    }
+
+    /// The `items` a backup's header declares, or nil when it has none.
+    static func declaredItems(_ text: String) -> Int? {
+        split(text).lazy.compactMap(headerItems).first
+    }
+
+    /// How far a backup being scanned code by code has got: whole entries
+    /// (the header and the password hint don't count, as in the header's
+    /// own `items`), what the header declares, and whether an item still
+    /// waits for its next code.
+    struct Progress: Equatable {
+        var items: Int
+        var declared: Int?
+        var partial: Bool
+    }
+
+    static func progress(_ text: String) -> Progress {
+        var out = Progress(items: 0, declared: nil, partial: JsonObjectSplitter.endsOpen(text))
+        for object in split(text) {
+            if let declared = headerItems(object) {
+                if out.declared == nil { out.declared = declared }
+            } else if !isBackupKey(object) {
+                out.items += 1
             }
         }
-        return objects
+        return out
+    }
+
+    private static func headerItems(_ object: String) -> Int? {
+        guard let fields = fields(object), fields["tClass"] is String, fields["time"] is String else { return nil }
+        return fields["items"] as? Int
+    }
+
+    /// Only `BackupKey`'s fields: `password`, `symkey`, `time`, `hint`.
+    private static func isBackupKey(_ object: String) -> Bool {
+        guard let keys = fields(object)?.keys, !keys.isEmpty else { return false }
+        let allowed: Set<String> = ["password", "symkey", "time", "hint"]
+        return keys.allSatisfy(allowed.contains) && Set(keys) != ["time"]
     }
 
     static func fields(_ object: String) -> [String: Any]? {

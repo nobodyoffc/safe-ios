@@ -331,6 +331,29 @@
 "Once again: Private keys and passphrases must never be leaked or lost, and the device must remain offline. This is the core purpose of this system." = "再次强调：私钥、密语绝不可泄露或丢失，设备必须离线，这是密库存在的意义。";
 "This application does not connect to the internet or collect any user or application data; therefore, it is not responsible for any data leaks. Users must ensure the security of their devices." = "本应用不联网，不收集任何用户和应用数据，因而不对任何数据泄漏负责，用户务必保证设备安全。";
 
+/* QR codes item by item */
+"Backup header" = "备份头";
+"Password hint" = "密码提示";
+"Easy (%@ B)" = "易扫（%@B）";
+"Standard (%@ B)" = "标准（%@B）";
+"Dense (%@ B)" = "紧凑（%@B）";
+"Density" = "密度";
+"%@ items in %@ codes. Each item starts on its own code, so a lost code loses only that item." = "%@ 项，共 %@ 个二维码。每项从新的二维码开始，丢失一个码只影响该项。";
+"Not encrypted, and some items span several codes: if a middle code is lost, that item imports cut short without warning. Keep every code, or pick Dense." = "未加密，且有的项跨多个码：若丢了中间的码，该项会被截断导入而不报错。请保留所有码，或选“紧凑”。";
+"Item %@ of %@ · %@" = "第 %@ / %@ 项 · %@";
+"Part %@ of %@ of this item — scan all its parts, in order." = "本项第 %@ / %@ 部分——请按顺序扫完全部部分。";
+"Code %@ of %@" = "第 %@ / %@ 个码";
+"Save all" = "全部保存";
+"Previous code" = "上一个码";
+"Next code" = "下一个码";
+"The last item needs its next part." = "最后一项还缺下一部分。";
+"%@ of %@ items read" = "已读取 %@ / %@ 项";
+"the last item needs its next part" = "最后一项还缺下一部分";
+"Imported %@ of %@ items — the rest were missing or unreadable. Scan their codes and import again." = "已导入 %@ / %@ 项——其余缺失或无法读取。请扫描它们的二维码后再次导入。";
+"Exported keys" = "导出的密钥";
+"Exported secrets" = "导出的秘密";
+"Exported multisigs" = "导出的多签";
+
 /* ---- from Freer for iOS's table ---- */
 
 "Receive" = "收款";

@@ -72,6 +72,91 @@ enum SelfCheck {
                 try expect(opened[1].content == secrets[1].content && opened[1].memo.isEmpty, "second")
                 try expect(!result.text.contains("keyName") || mode == .none, "no keyName in a password cipher")
             }
+            check("keys QR per item \(mode.rawValue)") {
+                let plain = try keys.enumerated().map { index, prikey in
+                    Backup.PlainKey(fid: try fid(prikey), label: "钥匙\(index)", savedAt: Date(), prikey: prikey)
+                }
+                let result = try Backup.exportKeys(plain, mode: mode, appPassword: appPassword)
+                let password = result.randomPassword.map { Data($0.utf8) } ?? appPassword
+                for density in QrDensity.allCases {
+                    let pages = BackupQrPage.pages(result.items, capacity: density.rawValue)
+                    try checkPages(pages, result.items, density.rawValue)
+                    func keysIn(_ chosen: [BackupQrPage]) throws -> [Data] {
+                        guard let backup = KeyBackup.parse(chosen.map(\.text).joined()) else { return [] }
+                        return try backup.entries.map { try backup.open($0, password: password) }
+                    }
+                    try expect(try keysIn(pages) == keys, "\(density): all codes, in order")
+                    let lost = result.items.count - 2
+                    try expect(try keysIn(pages.filter { $0.item != lost }) == [keys[0], keys[2]],
+                               "\(density): a lost key's codes cost only that key")
+                    let reversed = Dictionary(grouping: pages, by: \.item).sorted { $0.key > $1.key }.flatMap(\.value)
+                    try expect(Set(try keysIn(reversed)) == Set(keys), "\(density): items in reverse order")
+                }
+            }
+            check("secrets QR per item \(mode.rawValue)") {
+                let long = String(repeating: "长密码𠀀😀", count: 220)
+                let secrets = [
+                    Backup.PlainSecret(id: "s1", title: "Short", type: "text", memo: "", content: "short one"),
+                    Backup.PlainSecret(id: "s2", title: "长", type: "text", memo: "", content: long),
+                    Backup.PlainSecret(id: "s3", title: "Last", type: "text", memo: "", content: "last one"),
+                ]
+                let result = try Backup.exportSecrets(secrets, mode: mode, appPassword: appPassword)
+                try expect(result.unencrypted == (mode == .none), "unencrypted flag")
+                let password = result.randomPassword.map { Data($0.utf8) } ?? appPassword
+                func contents(_ chosen: [BackupQrPage]) -> [String] {
+                    let text = chosen.map(\.text).joined()
+                    let scan = Backup.scanSecrets(text)
+                    return ((try? Backup.openSecrets(scan, password: password)) ?? []).map(\.content)
+                }
+                for density in QrDensity.allCases {
+                    let pages = BackupQrPage.pages(result.items, capacity: density.rawValue)
+                    try checkPages(pages, result.items, density.rawValue)
+                    let text = pages.map(\.text).joined()
+                    try expect(contents(pages) == secrets.map(\.content), "\(density): all codes")
+                    try expect(JsonObjects.declaredItems(text) == 3, "\(density): declared items")
+                    let longItem = result.items.count - 2
+                    let longPages = pages.filter { $0.item == longItem }
+                    try expect(longPages.count > 1, "\(density): the long secret spans codes")
+                    var cuts = [0, longPages.count - 1]
+                    if mode != .none, longPages.count > 2 { cuts.append(1) }
+                    for cut in cuts {
+                        let kept = pages.filter { !($0.item == longItem && $0.part == cut) }
+                        try expect(contents(kept) == ["short one", "last one"],
+                                   "\(density): losing part \(cut + 1) costs only the long secret")
+                        // A lost middle part of a cipher can leave valid JSON, which
+                        // counts as read until its integrity check fails at import.
+                        guard cut != 1 else { continue }
+                        let progress = JsonObjects.progress(kept.map(\.text).joined())
+                        try expect(progress.items == 2 && progress.declared == 3, "\(density): progress after a lost part")
+                    }
+                    let upToFirstPart = pages.prefix { !($0.item == longItem && $0.part == 1) }
+                    let progress = JsonObjects.progress(upToFirstPart.map(\.text).joined())
+                    try expect(progress.partial && progress.items == 1, "\(density): waiting for the next part")
+                }
+            }
+        }
+
+        check("QR file names sort in scan order") {
+            let items = (0 ..< 12).map { ExportItem(json: "{\"n\":\"" + String(repeating: "x", count: $0 == 3 ? 900 : 10) + "\"}",
+                                                   label: "L\($0)", fileTag: "F\($0)") }
+            let pages = BackupQrPage.pages(items, capacity: 400)
+            let names = BackupQrPage.fileNames(pages, base: "keys")
+            try expect(names == names.sorted(), "sorted")
+            try expect(names.first == "keys_01_F0.png" && names.contains("keys_04_F3_p3.png"), "pattern: \(names.prefix(5))")
+        }
+
+        /// Size cap, a new code for every item, the header's count, and the
+        /// codes joined giving back the export (header count aside).
+        func checkPages(_ pages: [BackupQrPage], _ items: [ExportItem], _ capacity: Int) throws {
+            try expect(pages.allSatisfy { $0.text.utf8.count <= capacity }, "\(capacity): size cap")
+            try expect(Set(pages.map(\.item)) == Set(items.indices), "every item has codes")
+            for (index, page) in pages.enumerated() where index > 0 && pages[index - 1].item != page.item {
+                try expect(page.part == 0, "an item starts on a new code")
+            }
+            for (index, item) in items.enumerated() {
+                let joined = pages.filter { $0.item == index }.map(\.text).joined()
+                try expect(joined == (item.header?.json(qrCodes: pages.count) ?? item.json), "item \(index) rejoins")
+            }
         }
 
         check("single-sig sign") {
