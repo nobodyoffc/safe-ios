@@ -1,0 +1,8 @@
+{
+  "github": "nobodyoffc/safe-ios",
+  "codes": [
+    { "name": "SafeForIOS", "path": ".", "langs": ["Swift"],
+      "desc": "Safe for iOS: offline key management, transaction and multisig signing, secrets and TOTP for Freecash on iPhone and iPad, built on the Swift packages of Freer for macOS.",
+      "protocols": ["FBP0", "FTSP0", "FVEP0"] }
+  ]
+}
