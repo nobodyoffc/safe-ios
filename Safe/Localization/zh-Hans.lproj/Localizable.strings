@@ -327,7 +327,7 @@
 "When generating a private key from a passphrase, the passphrase should be as long and complex as possible, containing multiple types of characters. Do not use famous quotes or poems. Remember, you are up against hackers worldwide with immense computing power and advanced skills." = "采用密语生成私钥时，密语应尽量长、复杂、包含多种类型字符，切勿使用名言诗句等。记住，您面对的是全世界拥有巨大算力和高超技能的黑客。";
 "When generating a private key from a passphrase, choose Argon2id: it is slow and memory-hard, so every guess costs an attacker time and memory. SHA-256 is fast and offers no protection against brute-force attacks; use it only for compatibility with existing SHA-256-derived keys. Never test an asset-storing passphrase online." = "用密语生成私钥时，请选择 Argon2id：它计算慢且占用内存，黑客每猜一次都要付出时间和内存。SHA256 速度快，无法抵御暴力破解，仅用于兼容已有的 SHA256 派生私钥。切勿用存资产的密语做在线测试。";
 "You can generate a private key on a secure and trusted external device and import it into the system via scanning or manual entry. The security of this step depends on the source of the private key and your operational precautions." = "您可以在安全可信的外部设备中产生私钥，通过扫描或手工输入的方式导入密库。这个环节的安全性将取决于私钥的来源和您的操作。";
-"Mnemonics add complexity to private key security strategies; therefore, this system does not support mnemonic phrases. You can import a private key exported from a third-party device instead." = "助记词使私钥安全策略更加复杂，因此，密库不支持助记词，可将第三方设备上导出的私钥导入密库使用。";
+"Safe never creates or stores mnemonic phrases. If your keys are in another wallet, you can import them by its mnemonic (Import mnemonic): Safe reads the phrase once, saves only the private keys you tick, and forgets the phrase. Keep the phrase itself as that wallet's backup, offline." = "密库从不生成或保存助记词。若密钥在其他钱包中，可用其助记词导入（助记词导入）：密库只读取一次助记词，仅保存你勾选的私钥，不保留助记词。助记词本身请作为该钱包的备份离线保管。";
 "Once again: Private keys and passphrases must never be leaked or lost, and the device must remain offline. This is the core purpose of this system." = "再次强调：私钥、密语绝不可泄露或丢失，设备必须离线，这是密库存在的意义。";
 "This application does not connect to the internet or collect any user or application data; therefore, it is not responsible for any data leaks. Users must ensure the security of their devices." = "本应用不联网，不收集任何用户和应用数据，因而不对任何数据泄漏负责，用户务必保证设备安全。";
 
@@ -3887,3 +3887,30 @@
 "For this device, whichever FID is unlocked. Takes effect when Freer restarts." = "适用于这台设备，无论解锁的是哪个 FID。Freer 重启后生效。";
 "Freer shows the new language after it restarts. Restarting locks the vault and closes any terminal sessions." = "Freer 重启后显示新语言。重启会锁定密钥库，并关闭所有终端会话。";
 "Restart Freer" = "重启 Freer";
+
+/* Import mnemonic (MnemonicKeySheet) */
+"Import mnemonic" = "助记词导入";
+"Saved %lld keys" = "已保存 %lld 个密钥";
+"Saved %lld keys; %lld already here" = "已保存 %lld 个密钥；%lld 个已存在";
+"Bitcoin" = "比特币";
+"Bitcoin SegWit 3…" = "比特币隔离见证 3…";
+"Bitcoin SegWit bc1…" = "比特币隔离见证 bc1…";
+"Bitcoin Cash" = "比特币现金";
+"Ethereum" = "以太坊";
+"Dogecoin" = "狗狗币";
+"Litecoin" = "莱特币";
+"TRON" = "波场";
+"Custom path" = "自定义路径";
+"Not a BIP39 word: %@" = "不是 BIP39 单词：%@";
+"%lld words; a phrase has 12, 15, 18, 21 or 24" = "%lld 个单词；助记词应为 12、15、18、21 或 24 个";
+"Checksum fails: a word is wrong or out of order" = "校验失败：有单词错误或顺序不对";
+"Mnemonic phrase of 12–24 words" = "12–24 个单词的助记词";
+"BIP39 passphrase (optional)" = "BIP39 密码（可选）";
+"Derivation path" = "派生路径";
+"Path; i is the address index, e.g. m/44'/60'/i'/0/0" = "路径，i 为地址序号，如 m/44'/60'/i'/0/0";
+"Show as" = "显示为";
+"Safe saves only the private keys of the addresses you tick, not the phrase. Keep your phrase as the backup. Tap an address to copy it." = "密库只保存所勾选地址的私钥，不保存助记词。请自行保管助记词作为备份。点击地址可复制。";
+"Valid %lld-word phrase. Tick the addresses to import." = "有效的 %lld 词助记词。请勾选要导入的地址。";
+"Previous page" = "上一页";
+"Next page" = "下一页";
+"Go" = "前往";

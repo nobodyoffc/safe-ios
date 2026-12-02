@@ -44,7 +44,7 @@ struct GuidelinesView: View {
         "When generating a private key from a passphrase, the passphrase should be as long and complex as possible, containing multiple types of characters. Do not use famous quotes or poems. Remember, you are up against hackers worldwide with immense computing power and advanced skills.",
         "When generating a private key from a passphrase, choose Argon2id: it is slow and memory-hard, so every guess costs an attacker time and memory. SHA-256 is fast and offers no protection against brute-force attacks; use it only for compatibility with existing SHA-256-derived keys. Never test an asset-storing passphrase online.",
         "You can generate a private key on a secure and trusted external device and import it into the system via scanning or manual entry. The security of this step depends on the source of the private key and your operational precautions.",
-        "Mnemonics add complexity to private key security strategies; therefore, this system does not support mnemonic phrases. You can import a private key exported from a third-party device instead.",
+        "Safe never creates or stores mnemonic phrases. If your keys are in another wallet, you can import them by its mnemonic (Import mnemonic): Safe reads the phrase once, saves only the private keys you tick, and forgets the phrase. Keep the phrase itself as that wallet's backup, offline.",
         "Once again: Private keys and passphrases must never be leaked or lost, and the device must remain offline. This is the core purpose of this system.",
         "This application does not connect to the internet or collect any user or application data; therefore, it is not responsible for any data leaks. Users must ensure the security of their devices.",
     ]

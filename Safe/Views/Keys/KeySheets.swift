@@ -442,6 +442,62 @@ struct PhraseKeySheet: View {
     }
 }
 
+/// Ports keys from another wallet's BIP39 mnemonic: tick addresses, save
+/// their keys. The phrase itself is never saved.
+struct MnemonicKeySheet: View {
+    let session: SafeSession
+
+    @State private var model = MnemonicImport()
+    @State private var label = ""
+    @State private var working = false
+    @State private var notice: Notice?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text("Import mnemonic").font(.title3.bold())
+                MnemonicImportSection(model: model, disabled: working)
+                PlainField(label: String(localized: "Label (optional)"), text: $label)
+                NoticeLine(notice: notice)
+                if working { ProgressView() }
+            }
+            .padding(16)
+        }
+        .sheetFrame(width: 560)
+        .bottomBar {
+            Button {
+                Task { await save() }
+            } label: {
+                Label("Save", systemImage: "checkmark")
+            }
+            .disabled(working || !model.canImport)
+            .accessibilityIdentifier("mnemonic.save")
+        }
+    }
+
+    private func save() async {
+        working = true
+        defer { working = false }
+        notice = nil
+        do {
+            let keys = try await model.deriveTicked()
+            // A key already here keeps its own label.
+            let fresh = keys.filter { session.key(fid: $0.fid)?.hasPrivkey != true }
+            for key in fresh {
+                try session.addKey(prikey: key.prikey,
+                                   label: MnemonicImport.label(base: label, path: key.path, count: fresh.count))
+            }
+            let skipped = keys.count - fresh.count
+            model.clear()
+            notice = .info(skipped == 0
+                ? String(localized: "Saved \(fresh.count) keys")
+                : String(localized: "Saved \(fresh.count) keys; \(skipped) already here"))
+        } catch {
+            notice = .error(error)
+        }
+    }
+}
+
 /// Export or back up keys, sealed one of Android's three ways.
 struct ExportKeysSheet: View {
     let session: SafeSession

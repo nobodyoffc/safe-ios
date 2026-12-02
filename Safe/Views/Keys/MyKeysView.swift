@@ -16,7 +16,7 @@ struct MyKeysView: View {
     @State private var notice: Notice?
 
     private enum Sheet: String, Identifiable {
-        case importKeys, newKeys, phrase, export
+        case importKeys, newKeys, phrase, mnemonic, export
         var id: String { rawValue }
     }
 
@@ -67,6 +67,7 @@ struct MyKeysView: View {
                 Button("Import keys") { sheet = .importKeys }
                 Button("Random keys / Find a nice FID") { sheet = .newKeys }
                 Button("Input phrase") { sheet = .phrase }
+                Button("Import mnemonic") { sheet = .mnemonic }
             } label: {
                 Label("Add", systemImage: "plus")
             }
@@ -80,6 +81,7 @@ struct MyKeysView: View {
             case .importKeys: ImportKeysSheet(session: session)
             case .newKeys: NewKeysSheet(session: session)
             case .phrase: PhraseKeySheet(session: session)
+            case .mnemonic: MnemonicKeySheet(session: session)
             case .export: ExportKeysSheet(session: session, keys: chosen.filter(\.hasPrivkey))
             }
         }
