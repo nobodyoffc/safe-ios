@@ -68,6 +68,9 @@ struct InputBox<Extra: View>: View {
     /// A backup's import box: a scan adds its codes to a backup already
     /// begun instead of replacing it, so its codes can come in several goes.
     var appendScans = false
+    /// A request split over several codes (MyCoins' QR pages): while the
+    /// box holds an unfinished JSON object, a scan is its next part.
+    var appendJsonParts = false
     @ViewBuilder var extra: () -> Extra
 
     @State private var scanning = false
@@ -99,7 +102,9 @@ struct InputBox<Extra: View>: View {
         .sheet(isPresented: $scanning) {
             QrScanSheet(
                 onUse: { scanned in
-                    text = appendScans
+                    text = appendJsonParts
+                        ? JsonObjects.appendPart(text, scanned)
+                        : appendScans
                         ? JsonObjects.appendScanned(text, scanned)
                         : scanned.trimmingCharacters(in: .whitespacesAndNewlines)
                     scanning = false
@@ -112,9 +117,9 @@ struct InputBox<Extra: View>: View {
 
 extension InputBox where Extra == EmptyView {
     init(label: String, prompt: String = "", text: Binding<String>, maxLines: Int = 6, monospaced: Bool = true,
-         appendScans: Bool = false) {
+         appendScans: Bool = false, appendJsonParts: Bool = false) {
         self.init(label: label, prompt: prompt, text: text, maxLines: maxLines, monospaced: monospaced,
-                  appendScans: appendScans) { EmptyView() }
+                  appendScans: appendScans, appendJsonParts: appendJsonParts) { EmptyView() }
     }
 }
 

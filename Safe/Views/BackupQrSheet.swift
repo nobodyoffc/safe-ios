@@ -233,6 +233,20 @@ extension JsonObjects {
             : scanned.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    /// A scanned code added to an unfinished JSON object, which a request
+    /// split over several codes is until its last part; otherwise the code
+    /// replaces the box. The parts are joined as they are, untrimmed: a cut
+    /// may fall on a space inside a string.
+    static func appendPart(_ current: String, _ scanned: String) -> String {
+        isUnfinishedJson(current) ? current + scanned : scanned.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Text that starts a JSON object but does not parse yet.
+    static func isUnfinishedJson(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.hasPrefix("{") && fields(trimmed) == nil
+    }
+
     /// "Imported 9 of 10 items…" when a header promised more than came in.
     static func shortfall(_ text: String, imported: Int) -> String? {
         guard let declared = declaredItems(text), declared > imported else { return nil }

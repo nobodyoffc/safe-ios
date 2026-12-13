@@ -138,7 +138,7 @@ struct CreateTxView: View {
     @State private var notice: Notice?
 
     private enum Sheet: String, Identifiable {
-        case cash, input, output, sender
+        case cash, input, output, sender, importTx
         var id: String { rawValue }
     }
 
@@ -212,6 +212,8 @@ struct CreateTxView: View {
         .navigationTitle(multisig ? "Create multisig TX" : "Create TX")
         .bottomBar {
             Button { clear() } label: { Label("Clear", systemImage: "xmark.circle") }
+            Button { sheet = .importTx } label: { Label("Import", systemImage: "square.and.arrow.down") }
+                .accessibilityIdentifier("tx.import")
             Button { export() } label: { Label("Unsigned tx JSON", systemImage: "doc.text") }
                 .disabled(inputs.isEmpty)
                 .accessibilityIdentifier("tx.json")
@@ -230,6 +232,8 @@ struct CreateTxView: View {
                 AddOutputSheet(session: session) { outputs.append($0); json = "" }
             case .sender:
                 KeyPickerSheet(session: session, signingOnly: false, title: "Choose the sender") { sender = $0.fid }
+            case .importTx:
+                ImportTxSheet { importTx($0) }
             }
         }
         .onChange(of: sender) { _, new in
@@ -302,6 +306,40 @@ struct CreateTxView: View {
         json = ""
     }
 
+    /// Android's Import: a request for another chain goes straight to
+    /// Sign TX and its review; an FCH TX fills this form to check, change
+    /// and sign.
+    private func importTx(_ text: String) {
+        if ChainRequest.otherChain(in: text) != nil {
+            path.append(.signTx(text))
+            return
+        }
+        do {
+            let imported = try OfflineTx.parse(text)
+            clear()
+            inputs = (imported.inputs ?? []).compactMap { slot in
+                guard let owner = slot.owner, let txid = slot.birthTxId, let index = slot.birthIndex else { return nil }
+                return Cash(
+                    owner: owner, value: slot.value ?? 0,
+                    birthTxId: txid, birthIndex: index,
+                    redeemScript: slot.redeemScript, lockTime: slot.lockTime,
+                    cd: slot.cd, valid: true, localState: .unknown
+                )
+            }
+            outputs = imported.outputs ?? []
+            if let rate = imported.feeRate, rate > 0 { feeRate = Fch.text(Int64((rate * 100_000_000).rounded())) }
+            opReturn = imported.opReturn ?? ""
+            sender = imported.sender ?? inputs.first?.owner ?? ""
+            if inputs.count != (imported.inputs ?? []).count {
+                notice = .error(String(localized: "Some inputs lack their owner, TX ID or index and were left out."))
+            } else {
+                notice = .info(String(localized: "Imported. Check it, then sign."))
+            }
+        } catch {
+            notice = .error(error)
+        }
+    }
+
     private func clear() {
         sender = ""
         inputs = []
@@ -336,6 +374,41 @@ struct CreateTxView: View {
     private func sign() {
         guard let document = checked(), let text = try? OfflineTx.exportJson(document) else { return }
         path.append(.signTx(text))
+    }
+}
+
+/// Paste or scan a TX to import, in one code or several: Android's
+/// `ImportTxInfoActivity`.
+struct ImportTxSheet: View {
+    let onImport: (String) -> Void
+    @State private var text = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            PaneScroll {
+                InputBox(label: String(localized: "Unsigned tx JSON"),
+                         prompt: String(localized: "Paste or scan the TX from MyCoins or another wallet"),
+                         text: $text, maxLines: 10, appendJsonParts: true)
+                if JsonObjects.isUnfinishedJson(text) {
+                    Label("Part added. Scan the next code.", systemImage: "qrcode.viewfinder")
+                        .font(.callout)
+                        .foregroundStyle(Color.accentColor)
+                }
+            }
+            .navigationTitle("Import TX")
+            .navigationBarTitleDisplayMode(.inline)
+            .bottomBar {
+                Button { dismiss() } label: { Label("Cancel", systemImage: "xmark") }
+                Button {
+                    let json = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    dismiss()
+                    onImport(json)
+                } label: { Label("Import", systemImage: "checkmark") }
+                    .disabled(JsonObjects.fields(text.trimmingCharacters(in: .whitespacesAndNewlines)) == nil)
+                    .accessibilityIdentifier("import.tx.run")
+            }
+        }
     }
 }
 
@@ -425,17 +498,34 @@ struct SignTxView: View {
     @State private var signed: OfflineTx.Signed?
     @State private var cosigned = ""
     @State private var notice: Notice?
+    /// A BCH, BTC, DOGE, ETH, USDT or USDC request, signed by the sender's key.
+    @State private var chainReview: ChainReview?
+    @State private var chainSigned: ChainReview.Signed?
 
     private var status: MultisigCosign.Status? { info.flatMap { try? MultisigCosign.status($0) } }
+
+    private var canSign: Bool {
+        if chainReview != nil { return chainSigned == nil }
+        return info != nil && key?.hasPrivkey == true && signed == nil
+    }
 
     private var key: KeyInfo? { keyFid.flatMap { session.key(fid: $0) } }
 
     var body: some View {
         PaneScroll {
             InputBox(label: String(localized: "Unsigned tx JSON"),
-                     prompt: String(localized: "Paste or scan the transaction to sign"), text: $json, maxLines: 8)
-            if let parseError {
+                     prompt: String(localized: "Paste or scan the transaction to sign"), text: $json, maxLines: 8,
+                     appendJsonParts: true)
+            if JsonObjects.isUnfinishedJson(json) {
+                Label("Part added. Scan the next code.", systemImage: "qrcode.viewfinder")
+                    .font(.callout)
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityIdentifier("tx.nextPart")
+            } else if let parseError {
                 Text(parseError).font(.callout).foregroundStyle(.red)
+            }
+            if let chainReview {
+                ChainReviewCard(session: session, review: chainReview)
             }
             if let info {
                 TxSummaryCard(session: session, info: info)
@@ -449,11 +539,15 @@ struct SignTxView: View {
                 OutputBox(label: String(localized: "Signed tx (hex — broadcast this)"), text: signed.hex, fileName: "signed-tx.txt")
                 ToolResultTable(rows: [("TxID", signed.txid)])
             }
+            if let chainSigned {
+                OutputBox(label: String(localized: "Signed tx (hex — broadcast this)"), text: chainSigned.hex, fileName: "signed-tx.txt")
+                ToolResultTable(rows: [("TxID", chainSigned.txid)])
+            }
         }
         .navigationTitle("Sign TX")
         .bottomBar {
             Button {
-                json = ""; cosigned = ""; signed = nil; notice = nil
+                json = ""; cosigned = ""; signed = nil; notice = nil; chainSigned = nil
             } label: { Label("Clear", systemImage: "xmark.circle") }
             if let signed {
                 Button { savePending(signed) } label: { Label("Save to Pending TX", systemImage: "tray.and.arrow.down") }
@@ -464,7 +558,7 @@ struct SignTxView: View {
                     .accessibilityIdentifier("tx.buildNow")
             }
             Button { gate = true } label: { Label("Sign", systemImage: "signature") }
-                .disabled(info == nil || key?.hasPrivkey != true || signed != nil)
+                .disabled(!canSign)
                 .accessibilityIdentifier("tx.signNow")
         }
         .onAppear { if json.isEmpty, !initial.isEmpty { json = initial } }
@@ -521,9 +615,23 @@ struct SignTxView: View {
         signed = nil
         cosigned = ""
         notice = nil
+        chainReview = nil
+        chainSigned = nil
         guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             info = nil
             parseError = nil
+            return
+        }
+        // Another chain's request never reaches the FCH path, which would
+        // read it as an FCH spend.
+        if ChainRequest.otherChain(in: text) != nil {
+            info = nil
+            do {
+                chainReview = try ChainSigning.review(json: text, session: session)
+                parseError = nil
+            } catch {
+                parseError = String(describing: error)
+            }
             return
         }
         do {
@@ -544,8 +652,19 @@ struct SignTxView: View {
     }
 
     private func sign() {
-        guard let info, let key else { return }
         notice = nil
+        if let chainReview {
+            do {
+                var prikey = try session.prikey(of: chainReview.key)
+                defer { prikey.resetBytes(in: 0 ..< prikey.count) }
+                chainSigned = try chainReview.sign(prikey: prikey)
+                notice = .info(String(localized: "Signed. You can broadcast it."))
+            } catch {
+                notice = .error(error)
+            }
+            return
+        }
+        guard let info, let key else { return }
         do {
             var prikey = try session.prikey(of: key)
             defer { prikey.resetBytes(in: 0 ..< prikey.count) }

@@ -354,6 +354,59 @@
 "Exported secrets" = "导出的秘密";
 "Exported multisigs" = "导出的多签";
 
+/* Signing for other chains: BCH, BTC, DOGE, ETH, USDT, USDC */
+"Can't sign: %@" = "无法签名：%@";
+"Safe doesn't sign for this chain (%@)" = "密库不支持签名这条链的交易（%@）";
+"the request has no inputs" = "请求中没有输入";
+"multisig is supported on FCH only" = "多签只支持 FCH";
+"time-locked and script inputs are supported on FCH only" = "时间锁和脚本输入只支持 FCH";
+"time-locked and script outputs are supported on FCH only" = "时间锁和脚本输出只支持 FCH";
+"an input is malformed or not from a %@ address" = "有输入格式错误，或不属于 %@ 地址";
+"an output address is not a valid %@ address" = "有输出地址不是有效的 %@ 地址";
+"an output is too small to be relayed (dust)" = "有输出金额太小，无法广播（粉尘）";
+"the change address is not a valid %@ address" = "找零地址不是有效的 %@ 地址";
+"the fee rate is below the network minimum" = "费率低于网络最低值";
+"the fee rate is above Safe's limit for %@" = "费率超过密库对 %@ 的上限";
+"the inputs don't cover the outputs" = "输入不足以支付输出";
+"an input comes without its previous transaction (classic 1… BTC and DOGE coins need it)" = "有输入缺少其前序交易（经典 1… 地址的 BTC 和 DOGE 都需要）";
+"a previous transaction doesn't match its input (txid, index, amount or address)" = "前序交易与输入不符（交易ID、序号、金额或地址）";
+"the sender is not a valid %@ address" = "发送者不是有效的 %@ 地址";
+"all inputs must belong to the sender" = "所有输入都必须属于发送者";
+"no private key in Safe for %@" = "密库中没有 %@ 的私钥";
+"this isn't an Ethereum EIP-1559 transaction Safe can read" = "这不是密库能读取的以太坊 EIP-1559 交易";
+"the transaction is not for Ethereum mainnet (chain ID 1)" = "交易不属于以太坊主网（链 ID 1）";
+"the transaction has an access list" = "交易带有访问列表";
+"the transaction has no valid recipient" = "交易没有有效的收款方";
+"the amount is 0" = "金额为 0";
+"it calls a contract: Safe signs only ETH transfers and USDT or USDC transfers" = "它调用了合约：密库只签名 ETH 转账和 USDT、USDC 转账";
+"the gas limit is outside what Safe signs" = "Gas 上限超出密库签名的范围";
+"the gas price is not valid" = "Gas 价格无效";
+"the network fee can exceed 0.05 ETH, Safe's limit" = "网络手续费可能超过 0.05 ETH，即密库的上限";
+"Not a transaction: %@" = "不是交易：%@";
+"Chain: %@" = "链：%@";
+"Address" = "地址";
+"Send to:" = "付给：";
+"%@  (change, back to sender)" = "%@  （找零，退回发送者）";
+"Data (OP_RETURN)" = "数据（OP_RETURN）";
+"Spending cash IDs" = "花费钞票ID";
+"Sum" = "总值";
+"Token contract" = "代币合约";
+"Nonce" = "Nonce";
+"Gas limit" = "Gas 上限";
+"Max fee per gas" = "每单位 Gas 最高费用";
+"Priority fee per gas" = "每单位 Gas 优先费";
+"Max network fee" = "最高网络手续费";
+"Part added. Scan the next code." = "已加入一部分，请扫描下一个码。";
+"Signed. You can broadcast it." = "已签名！可以广播交易了";
+"This is a %@ request: sign it in Sign TX. Multisig is supported on FCH only." = "这是 %@ 的请求：请在“签署交易”中签名。多签只支持 FCH。";
+"Public key, for watch-only wallets such as MyCoins" = "公钥，用于 MyCoins 等观察钱包";
+
+"Import" = "导入";
+"Import TX" = "导入交易";
+"Paste or scan the TX from MyCoins or another wallet" = "粘贴或扫描来自 MyCoins 或其他钱包的交易";
+"Some inputs lack their owner, TX ID or index and were left out." = "部分输入缺少所有者、交易ID或序号，已略过。";
+"Imported. Check it, then sign." = "已导入，请检查后签名。";
+
 /* ---- from Freer for iOS's table ---- */
 
 "Receive" = "收款";

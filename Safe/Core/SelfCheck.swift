@@ -259,6 +259,83 @@ enum SelfCheck {
             try expect(cashes.count == 1 && cashes[0].value == 1000 && cashes[0].birthIndex == 2, "array")
         }
 
+        // Other chains: every request Safe for Android signed or refused
+        // must come out the same here, byte for byte.
+        let vectorKey = Data(repeating: 0x11, count: 32)
+        let vectors = (try? JSONSerialization.jsonObject(with: Data(ChainVectors.json.utf8))) as? [[String: Any]] ?? []
+        check("chain vectors load") { try expect(vectors.count >= 30, "vector count \(vectors.count)") }
+        for vector in vectors {
+            let name = vector["name"] as? String ?? "?"
+            check("chain \(name)") {
+                let wantProblem = vector["problem"] as? String
+                if let request = vector["json"] as? String {
+                    try expect(ChainRequest.otherChain(in: request) != nil, "read as another chain")
+                    let parsed = try ChainRequest.parse(request)
+                    try expect(parsed.problem()?.code == wantProblem, "problem \(String(describing: parsed.problem()?.code))")
+                    guard wantProblem == nil else { return }
+                    try expect(parsed.fee() == (vector["fee"] as? NSNumber)?.int64Value, "fee \(parsed.fee())")
+                    let unsigned = Hex.encode(try parsed.buildUnsigned().serialize(withWitness: false))
+                    try expect(unsigned == vector["unsigned"] as? String, "unsigned TX")
+                    let signed = Hex.encode(try parsed.sign(prikey: vectorKey))
+                    try expect(signed == vector["signed"] as? String, "signed TX")
+                } else if let unsignedHex = vector["unsignedTx"] as? String {
+                    let tx: EthTx
+                    do {
+                        tx = try EthTx(unsignedHex: unsignedHex)
+                    } catch {
+                        try expect(wantProblem == "MALFORMED", "parse")
+                        return
+                    }
+                    try expect(tx.check()?.code == wantProblem, "problem \(String(describing: tx.check()?.code))")
+                    guard wantProblem == nil else { return }
+                    let signed = try tx.sign(prikey: vectorKey)
+                    try expect(Hex.encode(signed) == vector["signed"] as? String, "signed TX")
+                    try expect(try EthTx.unsignedOf(signed) == tx.unsigned, "unsigned of signed")
+                    try expect(tx.amountText == vector["amountText"] as? String, "amount \(tx.amountText)")
+                    try expect(EthTx.ether(tx.maxFee) == vector["maxFee"] as? String, "max fee \(EthTx.ether(tx.maxFee))")
+                    try expect(EthTx.txHash(signed) == vector["txHash"] as? String, "TX hash")
+                }
+            }
+        }
+
+        check("chain addresses") {
+            let pubkey = try Secp256k1.publicKey(fromPrivateKey: vectorKey)
+            let hash = Hash.hash160(pubkey)
+            try expect(TxChain.bch.address(hash160: hash) == "bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks", "BCH")
+            try expect(TxChain.btc.address(hash160: hash) == "bc1ql3e9pgs3mmwuwrh95fecme0s0qtn2880lsvsd5", "BTC")
+            try expect(TxChain.doge.address(hash160: hash) == "DU9umLs2Ze8eNRo69wbSj5HeufphJawFPh", "DOGE")
+            try expect(TxChain.bch.keyHash160("qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks") == hash, "CashAddr without prefix")
+            try expect(TxChain.bch.keyHash160("bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfkt") == nil, "CashAddr checksum")
+            try expect(TxChain.btc.keyHash160("BC1QL3E9PGS3MMWUWRH95FECME0S0QTN2880LSVSD5") == hash, "bech32 upper case")
+            try expect(TxChain.btc.keyHash160("bc1ql3e9pgs3mmwuwrh95fecme0s0qtn2880lsvsd6") == nil, "bech32 checksum")
+            try expect(BtcAddress.outputScript("bc1p5d7rjq7g6rdk2yhzks9smlaqtedr4dekq08ge8ztwac72sfr9rusxg3297") == nil, "taproot refused")
+            try expect(TxChain.btc.anyKeyHash160("1Q1pE5vPGEEMqRcVRMbtBK842Y6Pzo6nK9") == hash, "classic 1…")
+            try expect(EthTx.address(pubkey33: pubkey).map(EthTx.checksum) == "0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A", "ETH")
+            try expect(EthTx.parseAddress("0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a") != nil, "ETH lower case")
+            try expect(EthTx.parseAddress("0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2a") == nil, "ETH bad checksum")
+        }
+
+        check("request in several codes") {
+            guard let request = vectors.first(where: { $0["name"] as? String == "doge-mycoins" })?["json"] as? String else {
+                throw Mismatch(what: "no request")
+            }
+            // Cut in 300-byte codes, as MyCoins and Safe show them; a cut
+            // may fall on a space, which joining must keep.
+            let spaced = request.replacingOccurrences(of: "\"feeRate\"", with: " \"feeRate\"")
+            var box = ""
+            var rest = Substring(spaced)
+            var codes = 0
+            while !rest.isEmpty {
+                let part = rest.prefix(300)
+                rest = rest.dropFirst(part.count)
+                box = JsonObjects.appendPart(box, String(part))
+                codes += 1
+                try expect(JsonObjects.isUnfinishedJson(box) == !rest.isEmpty, "unfinished until the last code")
+            }
+            try expect(codes > 1 && box == spaced, "joined")
+            try expect(JsonObjects.appendPart(box, "{\"x\":1}") == "{\"x\":1}", "a finished request is replaced")
+        }
+
         return lines
     }
 

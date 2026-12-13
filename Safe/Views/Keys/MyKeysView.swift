@@ -135,6 +135,7 @@ struct KeyDetailSheet: View {
     @State private var gate = false
     @State private var prikeyHex: String?
     @State private var showFidQr = false
+    @State private var showPubkeyQr = false
     @State private var confirmDelete = false
     @State private var notice: Notice?
 
@@ -182,7 +183,16 @@ struct KeyDetailSheet: View {
         .bottomBar {
             Button { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
                 .tint(.red)
-            Button { showFidQr = true } label: { Label("QR code", systemImage: "qrcode") }
+            Menu {
+                Button("FID") { showFidQr = true }
+                if key?.pubkey != nil {
+                    // The public key alone: MyCoins adds it as a watch-only
+                    // key and brings its unsigned TXs here to sign. Never the
+                    // key's record, which carries the private key cipher.
+                    Button("Public key, for watch-only wallets such as MyCoins") { showPubkeyQr = true }
+                }
+            } label: { Label("QR code", systemImage: "qrcode") }
+                .accessibilityIdentifier("key.qr")
             if key?.hasPrivkey == true {
                 Button {
                     if prikeyHex == nil { gate = true } else { prikeyHex = nil }
@@ -200,6 +210,11 @@ struct KeyDetailSheet: View {
         }
         .sheet(isPresented: $showFidQr) {
             QrDisplaySheet(title: "FID", content: fid) { showFidQr = false }
+        }
+        .sheet(isPresented: $showPubkeyQr) {
+            QrDisplaySheet(title: String(localized: "Public key"), content: key?.pubkey.map(Hex.encode) ?? "") {
+                showPubkeyQr = false
+            }
         }
         .confirmationDialog(
             "Delete this key? A key that is not backed up is lost for good.",

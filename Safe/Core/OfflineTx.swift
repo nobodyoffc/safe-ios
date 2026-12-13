@@ -16,6 +16,7 @@ enum OfflineTx {
         case notMultisig
         case alreadySigned(String)
         case badHex
+        case otherChain(String)
 
         var description: String {
             switch self {
@@ -29,6 +30,8 @@ enum OfflineTx {
                 return String(localized: "\(fid) has already signed this transaction")
             case .badHex:
                 return String(localized: "That is not a transaction in hex")
+            case .otherChain(let chain):
+                return String(localized: "This is a \(chain) request: sign it in Sign TX. Multisig is supported on FCH only.")
             }
         }
     }
@@ -41,6 +44,8 @@ enum OfflineTx {
     /// the group in `senderMultisig` rather than on each input.
     static func parse(_ json: String) throws -> RawTxInfo {
         let text = json.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A BCH, BTC, DOGE or ETH request would read as an FCH spend here.
+        if let chain = ChainRequest.otherChain(in: text) { throw Failure.otherChain(chain) }
         guard text.hasPrefix("{"), var info = try? RawTxInfo.fromJson(text),
               info.inputs != nil || info.outputs != nil else {
             throw Failure.notATx

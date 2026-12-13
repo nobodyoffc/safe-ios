@@ -276,6 +276,64 @@ final class WalkthroughTests: XCTestCase {
         snap("locked")
     }
 
+    /// Requests for other chains, as MyCoins sends them, signed by the key
+    /// 0x11…11 to exactly the bytes Safe for Android and MyCoins give.
+    func testOtherChains() {
+        app.launchArguments += ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        reachHome()
+
+        app.buttons["tile.myKeys"].tap()
+        app.buttons["keys.add"].tap()
+        app.buttons["Import keys"].tap()
+        type(String(repeating: "11", count: 32), into: "input.Key, cipher or backup")
+        app.buttons["import.run"].tap()
+        XCTAssertTrue(app.staticTexts["Saved 1 keys"].waitForExistence(timeout: 10), "the key was saved")
+        back()
+        back()
+
+        let requests: [(name: String, json: String, signed: String)] = [
+            ("bch", "{\"ver\":\"2\",\"chain\":\"BCH\",\"sender\":\"bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks\",\"inputs\":[{\"birthTxId\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"birthIndex\":1,\"value\":100000,\"owner\":\"bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks\"},{\"birthTxId\":\"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\",\"birthIndex\":0,\"value\":50000,\"owner\":\"bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks\"}],\"outputs\":[{\"value\":120000,\"owner\":\"bitcoincash:qpm2qsznhks23z7629mms6s4cwef74vcwvy22gdx6a\"}],\"changeTo\":\"bitcoincash:qr78y59zz80dm3cwuk388r097pupwdguauvqmahfks\",\"feeRate\":1.0E-5}",
+             "0200000002aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa0100000064417a733253a5463df6d7c9f63b2d61c7952ed6239e8cbe3fbe0c00a3884bbf51d124b34c24981acaf4acd31c4e63e1fa791f7499bf5a2c635b26940da0bb65f3bc4121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffffefcdab8967452301efcdab8967452301efcdab8967452301efcdab8967452301000000006441cba53e89cfab442187a24eecb5931f6d6b26afec056de0f9540b23f10d7354f327b1deac65c67a7e620022a5b8c8e9067136bb4f2e6b7faad8a46fb68a0a82404121034f355bdcb7cc0af728ef3cceb9615d90684bb5b2ca5f859ab0f0b704075871aaffffffff02c0d40100000000001976a91476a04053bda0a88bda5177b86a15c3b29f55987388acc8730000000000001976a914fc7250a211deddc70ee5a2738de5f07817351cef88ac00000000"),
+            ("usdt", "{\"ver\":\"2\",\"chain\":\"ETH\",\"sender\":\"0x19E7E376E7C213B7E7e7e46cc70A5dD086DAff2A\",\"unsignedTx\":\"02f86d01088459682f008509502f900082fde894dac17f958d2ee523a2206206994597c13d831ec780b844a9059cbb0000000000000000000000005aaeb6053f3e94c9b9a09f33669435e7ef1beaed0000000000000000000000000000000000000000000000000000000000bc4b20c0\"}",
+             "02f8b001088459682f008509502f900082fde894dac17f958d2ee523a2206206994597c13d831ec780b844a9059cbb0000000000000000000000005aaeb6053f3e94c9b9a09f33669435e7ef1beaed0000000000000000000000000000000000000000000000000000000000bc4b20c001a09f59f2ff84da8ee24a823295de7c4ff86b553f0ee62129d29b87847eba1f5b49a028736b0747934c21100caa5fa5c43e637842362a9746c399f216eca8fb4c990d"),
+        ]
+        app.buttons["tile.tx"].tap()
+        app.buttons["tx.sign"].tap()
+        for request in requests {
+            let box = app.descendants(matching: .any).matching(identifier: "input.Unsigned tx JSON").firstMatch
+            XCTAssertTrue(box.waitForExistence(timeout: 8), "the request box")
+            if app.buttons["Clear"].firstMatch.exists { app.buttons["Clear"].firstMatch.tap() }
+            box.tap()
+            box.typeText(request.json)
+            XCTAssertTrue(app.descendants(matching: .any)["chain.banner"].waitForExistence(timeout: 8), "the review of \(request.name)")
+            XCTAssertTrue(app.descendants(matching: .any)["chain.payment"].exists, "the payment card")
+            app.swipeUp()
+            snap("chain-\(request.name)-review")
+            app.buttons["tx.signNow"].tap()
+            passGate()
+            let signedText = app.staticTexts.matching(NSPredicate(format: "label == %@", request.signed)).firstMatch
+            XCTAssertTrue(signedText.waitForExistence(timeout: 10), "the signed \(request.name) TX")
+            snap("chain-\(request.name)-signed")
+            app.swipeDown()
+        }
+
+        // Create TX's Import: an FCH TX fills the form, another chain's
+        // request opens Sign TX on its review.
+        back()
+        let fchTx = #"{"ver":"2","sender":"FUqvgtMU7YT2TbVXH3G39heb4C7QvpgJag","feeRate":0.00001,"inputs":[{"owner":"FUqvgtMU7YT2TbVXH3G39heb4C7QvpgJag","value":100000000,"birthTxId":"\#(String(repeating: "ab", count: 32))","birthIndex":0}],"outputs":[{"owner":"FEk41Kqjar45fLDriztUDTUkdki7mmcjWK","value":50000000}]}"#
+        for (name, json, expected) in [("fch", fchTx, "tx.summary"), ("usdt", requests[1].json, "chain.banner")] {
+            app.buttons["tx.create"].tap()
+            app.buttons["tx.import"].tap()
+            type(json, into: "input.Unsigned tx JSON")
+            app.buttons["import.tx.run"].tap()
+            XCTAssertTrue(app.descendants(matching: .any)[expected].waitForExistence(timeout: 8), "the imported \(name) TX")
+            snap("import-\(name)")
+            back()
+            if name == "usdt" { back() }
+        }
+    }
+
     /// A shorter pass in Chinese.
     func testChineseScreens() {
         app.launchArguments += ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]

@@ -29,6 +29,18 @@ app is built on the shared Swift code.
     TOTP seeds. Reading key backups is `FCDomain.KeyBackup`.
   - `OfflineTx.swift` — the `RawTxInfo` document in and out, signing,
     co-signing, assembling, and a transaction parser.
+  - `Chains/` — signing for BCH, BTC, DOGE, ETH, USDT and USDC, a port
+    of Safe for Android's (`FC-AJDK` `TxHandler`, `SegwitTx`, `EthTx`):
+    MyCoins sends a request whose `chain` is not FCH. `ChainRequest`
+    checks it and builds the unsigned TX exactly as Android does (same
+    sizes, fee, dust and limits, outputs then change then OP_RETURN);
+    BCH signs as FCH does, BTC and DOGE with ECDSA (BIP143 for bc1q, the
+    legacy digest for 1… and D… coins, whose previous TXs must come with
+    the request), ETH as EIP-1559 on chain 1 (ETH, or USDT/USDC
+    `transfer`). `ChainSigning` finds the sender's key and lays out the
+    review. `FCCore.Secp256k1.signRecoverable` is the one package
+    addition. Keep it byte-identical to Android: `SelfCheckChainVectors`
+    holds Android's own outputs for 31 requests.
   - `SelfCheck.swift` — DEBUG only; see Build and check.
 - **`Safe/Views/`** — one file per home tile, `Common.swift` for the pieces
   they share (`InputBox`, `OutputBox`, the key and FID pickers, the password
@@ -63,6 +75,9 @@ app is built on the shared Swift code.
 - Sign TX signs both kinds: a multisig document gets this member's
   signatures and, once enough are in, a Build button. Build multisig TX
   remains for documents signed separately.
+- Requests split over several QR codes: Sign TX's box keeps appending
+  scans while it holds an unfinished JSON object; Android pages them with
+  a header instead.
 - Not ported: App Messages (the toast history) and the legacy
   password-named vault migration (there are no old iOS vaults).
 
@@ -85,9 +100,10 @@ placeholder is `%@`.
 The UI tests (`SafeUITests/WalkthroughTests`) are the only tests:
 `testSelfCheck` launches with `-selfCheck`, which runs `SelfCheck` — round
 trips of key and secret backups in all three modes, single-sig signing, a
-2-of-3 multisig, TOTP against RFC 6238 — run it after touching `Core/`.
+2-of-3 multisig, TOTP against RFC 6238, and every other-chain vector from
+Android, byte for byte — run it after touching `Core/`.
 `testFlows` imports a key, saves a secret, signs a transaction and applies
-it; `testWalkthrough` and `testChineseScreens` open every tile and save
+it; `testOtherChains` signs a BCH and a USDT request as MyCoins sends them; `testWalkthrough` and `testChineseScreens` open every tile and save
 screenshots. Run the walkthrough after touching a view.
 
 Bundle id `com.fc.safe.ios`. Simulator builds need no signing.
