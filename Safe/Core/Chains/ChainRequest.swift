@@ -183,7 +183,7 @@ struct ChainRequest {
         for output in outputs {
             if !(output.redeemScript ?? "").isEmpty || output.lockTime != nil { return .scriptOutput }
             if chain.outputScript(output.owner) == nil { return .badOutputAddress(name) }
-            guard let value = output.value, value > chain.dust else { return .dustOutput }
+            guard let value = output.value, value >= chain.minOutput else { return .dustOutput }
             totalOut += value
         }
 
@@ -217,9 +217,13 @@ struct ChainRequest {
     // MARK: fee and TX
 
     /// The fee Android's `TxHandler.calcFee` works out: the rate rounded
-    /// to whole sat/byte, change counted only if it stays above dust.
-    func fee() -> Int64 {
-        guard let chain else { return 0 }
+    /// to whole sat/byte, change counted only if it can pay for its own
+    /// output and stay at `minOutput` or more.
+    func fee() -> Int64 { priced().fee }
+
+    /// The fee, and whether it includes a change output.
+    private func priced() -> (fee: Int64, hasChange: Bool) {
+        guard let chain else { return (0, false) }
         let rate = (feeRate ?? 0) > 0 ? feeRate! : TxFee.defaultFeeRate
         let perByte = Int64((rate / 1000 * 100_000_000).rounded())
         let opReturnBytes = Data((opReturn ?? "").utf8)
@@ -236,11 +240,11 @@ struct ChainRequest {
 
         let sizeWithout = chain.baseSize + totalInSize + totalOutSize + Int64(opReturnLen)
         let feeWithout = perByte * sizeWithout
-        if totalIn - totalOut - feeWithout > chain.dust {
+        if totalIn - totalOut - feeWithout >= chain.minOutput {
             let feeWith = perByte * (sizeWithout + changeSize)
-            if totalIn - totalOut - feeWith > chain.dust { return feeWith }
+            if totalIn - totalOut - feeWith >= chain.minOutput { return (feeWith, true) }
         }
-        return feeWithout
+        return (feeWithout, false)
     }
 
     private static func opReturnLen(_ length: Int) -> Int {
@@ -249,7 +253,7 @@ struct ChainRequest {
     }
 
     /// The unsigned TX: inputs in order, the requested outputs, change to
-    /// `changeTo` if above dust, then OP_RETURN.
+    /// `changeTo` if `priced()` counted it, then OP_RETURN.
     func buildUnsigned() throws -> UtxoTx {
         if let p = problem() { throw p }
         guard let chain else { throw Problem.unknownChain(chainName ?? "") }
@@ -268,10 +272,12 @@ struct ChainRequest {
             tx.outputs.append(.init(value: UInt64(output.value ?? 0), script: script))
             totalOut += output.value ?? 0
         }
-        let fee = fee()
+        let (fee, hasChange) = priced()
         guard totalOut + fee <= totalIn else { throw Problem.notEnough }
-        let change = totalIn - totalOut - fee
-        if change > chain.dust {
+        // Not a second look at the amount: a change that cannot pay for its
+        // own output would leave the TX below its fee rate.
+        if hasChange {
+            let change = totalIn - totalOut - fee
             guard let script = chain.outputScript(changeAddress) else { throw Problem.badChangeAddress(chain.rawValue) }
             tx.outputs.append(.init(value: UInt64(change), script: script))
         }

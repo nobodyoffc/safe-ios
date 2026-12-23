@@ -37,10 +37,11 @@ enum TxChain: String, CaseIterable {
         }
     }
 
-    /// Outputs at or below this are not made; change below it goes to the fee.
-    var dust: Int64 {
+    /// Smallest output Safe makes: a payment below it is refused, change
+    /// below it goes to the fee. BCH and BTC nodes relay exactly 546.
+    var minOutput: Int64 {
         switch self {
-        case .doge: return 1_000_000 // 0.01 DOGE
+        case .doge: return 1_000_001 // over 0.01 DOGE, as on Android
         case .fch: return TxFee.dustSatoshi
         default: return 546
         }
