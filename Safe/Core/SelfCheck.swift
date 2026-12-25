@@ -183,6 +183,22 @@ enum SelfCheck {
             try expect((try? OfflineTx.sign(named, prikey: keys[1])) == nil, "the wrong key is refused")
         }
 
+        check("FCH change of 546 is kept, 545 goes to the fee") {
+            let owner = try fid(keys[0])
+            try expect(TxChain.fch.minOutput == 546, "the FCH minimum")
+            // One input, one payment: 185 bytes at 1 sat/byte, 219 with change.
+            for (change, outputs) in [(Int64(546), 2), (545, 1)] {
+                let info = RawTxInfo(
+                    feeRate: TxFee.defaultFeeRate,
+                    inputs: [.init(owner: owner, value: 1_000_000, birthTxId: String(repeating: "ab", count: 32), birthIndex: 1)],
+                    outputs: [.output(to: try fid(keys[1]), amount: 1_000_000 - 219 - change)]
+                )
+                let signed = try OfflineTx.sign(try OfflineTx.parse(try OfflineTx.exportJson(info)), prikey: keys[0])
+                let parsed = try TxParser.parse(hex: signed.hex)
+                try expect(parsed.outputs.count == outputs, "\(change): \(outputs) outputs")
+            }
+        }
+
         check("multisig 2-of-3 cosign and build") {
             let pubkeys = try keys.map { Hex.encode(try Secp256k1.publicKey(fromPrivateKey: $0)) }
             let group = try Multisig(pubkeys: pubkeys, m: 2)
